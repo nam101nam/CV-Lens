@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Lens - Đánh giá CV</title>
+    <style>
+        /* ================= CƠ BẢN ================= */
+        :root {
+            --primary: #2563eb; --primary-hover: #1d4ed8;
+            --success: #16a34a; --success-hover: #15803d;
+            --danger: #dc2626;  --danger-hover: #b91c1c;
+            --bg-body: #f3f4f6; --bg-card: #ffffff;
+            --text-main: #1f2937; --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* ================= BỐ CỤC ================= */
+        header { background: var(--bg-card); padding: 16px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .container { flex: 1; display: flex; gap: 20px; padding: 20px; overflow: hidden; }
+        .panel { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border-color); display: flex; flex-direction: column; }
+        .left-panel { flex: 6; padding: 20px; }
+        .right-panel { flex: 4; padding: 24px; overflow-y: auto; }
+
+        /* ================= CHI TIẾT UI ================= */
+        .section-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--border-color); display: flex; align-items: center; gap: 8px; }
+        
+        /* Cột trái: Khung CV */
+        .cv-viewer { flex: 1; border: 2px dashed #d1d5db; border-radius: 8px; background: #f9fafb; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); }
+        .cv-viewer button { margin-top: 16px; padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; }
+        .cv-viewer button:hover { background: var(--primary-hover); }
+
+        /* Vòng tròn điểm AI */
+        .score-card { display: flex; align-items: center; gap: 20px; background: #eff6ff; padding: 20px; border-radius: 8px; border: 1px solid #bfdbfe; margin-bottom: 24px; }
+        .score-circle { width: 80px; height: 80px; border-radius: 50%; background: conic-gradient(var(--success) 0%, #d1d5db 0); display: flex; align-items: center; justify-content: center; position: relative; transition: background 1s ease-out; }
+        .score-circle::after { content: ""; position: absolute; width: 64px; height: 64px; background: #eff6ff; border-radius: 50%; }
+        .score-circle span { position: relative; z-index: 1; font-size: 20px; font-weight: bold; color: var(--success); }
+        .score-info h2 { font-size: 18px; color: #1d4ed8; margin-bottom: 4px; }
+        .score-info p { font-size: 14px; color: var(--text-muted); }
+
+        /* Thẻ Kỹ năng */
+        .skills-container { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+        .skill-tag { padding: 4px 12px; border-radius: 99px; font-size: 14px; font-weight: 500; }
+        .skill-tag.match { background: #dcfce7; color: #166534; }
+        .skill-tag.missing { background: #fee2e2; color: #991b1b; }
+
+        /* Lịch sử làm việc */
+        .exp-list { list-style: none; margin-bottom: 24px; }
+        .exp-list li { font-size: 14px; margin-bottom: 12px; line-height: 1.5; }
+        .exp-list strong { color: #111827; }
+        .exp-desc { color: var(--text-muted); margin-top: 4px; display: block; margin-left: 16px; }
+
+        /* Các nút hành động */
+        .actions { display: flex; gap: 12px; margin-top: auto; padding-top: 20px; }
+        .btn-action { flex: 1; padding: 12px; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; transition: 0.2s; }
+        .btn-reject { background: var(--danger); } .btn-reject:hover { background: var(--danger-hover); }
+        .btn-interview { background: var(--primary); } .btn-interview:hover { background: var(--primary-hover); }
+        .btn-accept { background: var(--success); } .btn-accept:hover { background: var(--success-hover); }
+
+        /* Toast Thông báo */
+        #toast-container { position: fixed; top: 20px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; }
+        .toast { padding: 16px 20px; border-radius: 8px; color: white; font-weight: 500; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transform: translateX(120%); transition: transform 0.3s ease-out; }
+        .toast.show { transform: translateX(0); }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="color: var(--primary); font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 8px;">
+            ⚡ CV Lens
+        </div>
+        <div style="color: var(--text-muted); font-weight: 500;">
+            Vị trí ứng tuyển: <span id="ui-position" style="color: var(--text-main);">Đang tải...</span>
+        </div>
+        <div style="color: var(--text-muted); font-weight: 500;">
+            Ứng viên: <span id="ui-name" style="color: var(--text-main);">Đang tải...</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="panel left-panel">
+            <h3 class="section-title">Hồ sơ ứng viên (Bản gốc)</h3>
+            <div class="cv-viewer">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <p style="margin-top: 16px;">Khu vực hiển thị CV của ứng viên</p>
+                <button>Tải lên CV</button>
+            </div>
+        </div>
+
+        <div class="panel right-panel">
+            <h3 class="section-title">✨ Đánh giá từ AI</h3>
+            
+            <div class="score-card">
+                <div class="score-circle" id="ui-score-circle">
+                    <span id="ui-score-text">0%</span>
+                </div>
+                <div class="score-info">
+                    <h2 id="ui-score-title">Đang phân tích...</h2>
+                    <p id="ui-score-desc">Hệ thống đang đánh giá mức độ phù hợp.</p>
+                </div>
+            </div>
+
+            <h4 style="margin-bottom: 12px;">Kỹ năng trùng khớp (Matched)</h4>
+            <div class="skills-container" id="ui-matched-skills"></div>
+
+            <h4 style="margin-bottom: 12px;">Kỹ năng còn thiếu (Missing)</h4>
+            <div class="skills-container" id="ui-missing-skills"></div>
+
+            <h4 style="margin-bottom: 12px;">Tóm tắt quá trình làm việc (AI Parsed)</h4>
+            <ul class="exp-list" id="ui-work-exp"></ul>
+
+            <div class="actions">
+                <button class="btn-action btn-reject" onclick="showToast('Đã chuyển CV vào danh sách Loại!', 'error')">❌ Loại</button>
+                <button class="btn-action btn-interview" onclick="showToast('Đã gửi email mời Phỏng vấn!', 'success')">📅 Đặt lịch PV</button>
+                <button class="btn-action btn-accept" onclick="showToast('Đã chuyển sang vòng Tiếp theo!', 'success')">✅ Duyệt</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="toast-container"></div>
+
+    <script>
+        // 1. MÔ PHỎNG DỮ LIỆU TỪ BACKEND (AI) TRẢ VỀ
+        // Sau này khi nối với Python/AI, bạn chỉ cần thay đổi object này bằng kết quả API
+        const candidateData = {
+            name: 'Nguyễn Văn A',
+            position: 'Frontend Developer (ReactJS)',
+            score: 85,
+            matchedSkills: ['ReactJS', 'HTML/CSS', 'JavaScript (ES6+)', 'Git', 'Redux'],
+            missingSkills: ['TypeScript', 'Kinh nghiệm CI/CD'],
+            workExperience: [
+                { period: '2021 - Nay', role: 'Vị trí X', company: 'Công ty X', desc: 'Làm việc chủ yếu với React, phát triển các ứng dụng web.' },
+                { period: '2019 - 2021', role: 'Web Designer', company: 'Agency Y', desc: 'Thiết kế giao diện website và landing page.' }
+            ]
+        };
+
+        // 2. HÀM RENDER (ĐỔ DỮ LIỆU VÀO HTML)
+        function renderUI() {
+            // Điền thông tin cơ bản
+            document.getElementById('ui-name').innerText = candidateData.name;
+            document.getElementById('ui-position').innerText = candidateData.position;
+
+            // Xử lý điểm số & biểu đồ tròn
+            const score = candidateData.score;
+            document.getElementById('ui-score-text').innerText = score + '%';
+            // Tạo hiệu ứng fill màu vòng tròn
+            setTimeout(() => {
+                document.getElementById('ui-score-circle').style.background = `conic-gradient(var(--success) ${score}%, #d1d5db 0)`;
+            }, 100);
+
+            // Đánh giá dựa trên điểm
+            let title = '', desc = '';
+            if (score >= 80) { title = 'Độ Phù Hợp Cao'; desc = 'Ứng viên đáp ứng phần lớn các yêu cầu cốt lõi của JD.'; }
+            else if (score >= 60) { title = 'Độ Phù Hợp Trung Bình'; desc = 'Ứng viên đáp ứng một số yêu cầu, cần xem xét thêm.'; }
+            else { title = 'Độ Phù Hợp Thấp'; desc = 'Ứng viên chưa đáp ứng đủ các yêu cầu của vị trí.'; }
+            document.getElementById('ui-score-title').innerText = title;
+            document.getElementById('ui-score-desc').innerText = desc;
+
+            // Đổ dữ liệu Kỹ năng trùng khớp
+            const matchedHtml = candidateData.matchedSkills.map(skill => `<span class="skill-tag match">✓ ${skill}</span>`).join('');
+            document.getElementById('ui-matched-skills').innerHTML = matchedHtml;
+
+            // Đổ dữ liệu Kỹ năng thiếu
+            const missingHtml = candidateData.missingSkills.map(skill => `<span class="skill-tag missing">⚠ ${skill}</span>`).join('');
+            document.getElementById('ui-missing-skills').innerHTML = missingHtml;
+
+            // Đổ dữ liệu Kinh nghiệm
+            const expHtml = candidateData.workExperience.map(exp => `
+                <li>
+                    <strong>${exp.period}:</strong> ${exp.role} tại ${exp.company}
+                    <span class="exp-desc">${exp.desc}</span>
+                </li>
+            `).join('');
+            document.getElementById('ui-work-exp').innerHTML = expHtml;
+        }
+
+        // 3. HÀM TẠO THÔNG BÁO (TOAST)
+        function showToast(message, type) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerText = message;
+            
+            container.appendChild(toast);
+            
+            // Hiệu ứng trượt vào
+            setTimeout(() => toast.classList.add('show'), 10);
+            
+            // Tự động ẩn và xóa sau 3 giây
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // CHẠY HÀM RENDER KHI TRANG VỪA LOAD XONG
+        window.onload = renderUI;
+    </script>
+</body>
+</html>
